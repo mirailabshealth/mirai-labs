@@ -15,6 +15,7 @@ function fixture(t) {
   for (const dir of [sourceRoot, siteRoot]) {
     for (const file of publicFiles) write(dir, file, fs.readFileSync(path.join(repository, file)));
   }
+  write(sourceRoot, 'CNAME', fs.readFileSync(path.join(repository, 'CNAME')));
   write(sourceRoot, '_config.yml', fs.readFileSync(path.join(repository, '_config.yml')));
   return { sourceRoot, siteRoot };
 }
