@@ -62,13 +62,18 @@ function checkSource(root) {
   for (const file of retired) assert(!fs.existsSync(path.join(root, file)), `${file}: retired commercial asset restored`);
   const files = inventory(root, file => file === '.git' || file === '_config.yml' ||
     exclusions.some(excluded => file === excluded || file.startsWith(`${excluded}/`)));
-  assert.deepEqual(files, [...publicFiles].sort(), 'Unexpected or missing public source file; review scripts/public-files.json');
+  assert.equal(fs.readFileSync(path.join(root, 'CNAME'), 'utf8').trim(), 'mirailabshealth.com', 'Unexpected Pages custom domain');
+  assert.deepEqual(files, ['CNAME', ...publicFiles].sort(), 'Unexpected or missing public source file; review scripts/public-files.json');
   return files;
 }
 
 function checkArtifact(root) {
   const files = inventory(root);
   for (const file of files) {
+    if (file === 'CNAME') {
+      assert.equal(fs.readFileSync(path.join(root, file), 'utf8').trim(), 'mirailabshealth.com', 'Unexpected published custom domain');
+      continue;
+    }
     assert(publicFiles.includes(file) || generatedFiles.includes(file), `${file}: unexpected published asset`);
   }
   for (const file of publicFiles) assert(files.includes(file), `${file}: missing published asset`);
