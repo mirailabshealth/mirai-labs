@@ -1,13 +1,18 @@
 // Shared educational controls. No commerce or analytics initialization.
 (()=>{
   document.querySelectorAll('.edu-links a').forEach(a=>{if(new URL(a.href).origin===location.origin && new URL(a.href).pathname===location.pathname && !new URL(a.href).hash)a.setAttribute('aria-current','page');});
-  const form=document.getElementById('education-form');
-  if(form){
-    if(typeof selected!=='undefined')form.elements.compounds.value=selected.map(id=>peptides.find(p=>p.id===id)?.name).filter(Boolean).join(', ');
-    form.addEventListener('submit',e=>{e.preventDefault();if(!form.reportValidity())return;
-      const body=`Educational inquiry\nName: ${form.elements.name.value.trim()}\nEmail: ${form.elements.email.value.trim()}\nResearch selection: ${form.elements.compounds.value||'None'}\n\n${form.elements.notes.value.trim()}\n\nFor educational follow-up only.`;
-      const a=document.createElement('a');a.href='mailto:mirai.labs.health@gmail.com?subject='+encodeURIComponent('Mirai Health educational inquiry')+'&body='+encodeURIComponent(body);a.click();
-      document.getElementById('education-status').textContent='Your email app should open. Review and send there. If it does not open, email mirai.labs.health@gmail.com directly. This website has not submitted your message.';
+  const clear = document.getElementById('clear-research');
+  if (clear) {
+    clear.hidden = false;
+    clear.addEventListener('click', () => {
+      const status = document.getElementById('clear-status');
+      try {
+        localStorage.removeItem('mirai_education_age_v1');
+        localStorage.removeItem('mirai_research_list');
+        status.textContent = 'Saved research and age acknowledgment cleared on this browser. Reload any other open Mirai tabs.';
+      } catch {
+        status.textContent = 'Storage is unavailable. Clear site data using your browser settings.';
+      }
     });
   }
   // Care-navigation and general information pages are not research resources.

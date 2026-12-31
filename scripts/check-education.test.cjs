@@ -27,7 +27,7 @@ function write(root, file, content) {
 test('educational source and complete buildless artifact pass', t => {
   const f = fixture(t);
   assert.match(validate({ sourceRoot: f.sourceRoot }), /45 evidence profiles/);
-  assert.match(validate(f), /29 published files/);
+  assert.match(validate(f), /30 published files/);
 });
 
 for (const file of retired) test(`unreferenced retired source fails: ${file}`, t => {
@@ -176,4 +176,23 @@ test('academy rejects altered tuition and removed closed-enrollment notice', t =
     write(f.sourceRoot, 'academy.html', changed);
     assert.throws(() => validate({ sourceRoot: f.sourceRoot }));
   }
+});
+
+test('Disclosures, privacy controls and local assets stay on public pages', () => {
+  const read = file => fs.readFileSync(path.join(repository, file), 'utf8');
+  for (const file of publicFiles.filter(name => name.endsWith('.html'))) {
+    const html = read(file);
+    assert.match(html, /name="referrer" content="no-referrer"/, file);
+    assert.match(html, /connect-src 'none'/, file);
+    assert.doesNotMatch(html, /<(?:script|link)\b[^>]*(?:href|src)="https?:|<form\b/i, file);
+  }
+  const landing = read('weight-management/index.html');
+  for (const block of landing.split('<a class="button primary"').slice(0, -1)) {
+    assert.match(block, /earns compensation/);
+    assert.match(block, /every 28 days/);
+    assert.match(block, /Compounded drugs are not FDA approved/);
+  }
+  assert.equal(read('index.html').match(/Mirai earns compensation/g).length, 7);
+  assert.match(read('privacy.html'), /id="clear-research"/);
+  assert.match(read('context.html'), /2026-26219/);
 });
