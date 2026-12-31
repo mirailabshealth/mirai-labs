@@ -122,15 +122,12 @@ test('symlinks cannot smuggle historical files into the artifact', t => {
   assert.throws(() => validate(f), /symbolic links are not publishable/);
 });
 
-test('care links must retain partner tracking and approved paths', t => {
-  for (const [from, to, message] of [
-    ['?utm_pid=mirai-health', '?utm_pid=another-brand', /missing Mirai partner tracking/],
-    ['https://agiletelehealth.com/mirai-health/hair-loss/', 'https://agiletelehealth.com/hair-loss/', /unapproved care destination/],
-  ]) {
+test('Partner enrollment cannot return while paused', t => {
+  for (const url of ['https://agiletelehealth.com/mirai-health/', 'https://example.com/?utm_pid=mirai-health']) {
     const f = fixture(t);
     const file = path.join(f.sourceRoot, 'index.html');
-    write(f.sourceRoot, 'index.html', fs.readFileSync(file, 'utf8').replaceAll(from, to));
-    assert.throws(() => validate({ sourceRoot: f.sourceRoot }), message);
+    write(f.sourceRoot, 'index.html', fs.readFileSync(file, 'utf8') + '<a href="'+url+'">Test</a>');
+    assert.throws(() => validate({ sourceRoot: f.sourceRoot }), /enrollment is paused/);
   }
 });
 
@@ -187,12 +184,13 @@ test('Disclosures, privacy controls and local assets stay on public pages', () =
     assert.doesNotMatch(html, /<(?:script|link)\b[^>]*(?:href|src)="https?:|<form\b/i, file);
   }
   const landing = read('weight-management/index.html');
-  for (const block of landing.split('<a class="button primary"').slice(0, -1)) {
-    assert.match(block, /earns compensation/);
-    assert.match(block, /every 28 days/);
-    assert.match(block, /Compounded drugs are not FDA approved/);
+  assert.match(landing, /every 28 days/);
+  assert.match(landing, /Compounded drugs are not FDA approved/);
+  assert.match(read('terms.html'), /financial interest in paid memberships/);
+  assert.match(read('contact.html'), /mailto:ps@agiletelehealth.com/);
+  for (const file of publicFiles.filter(f => /[.](html|js)$/.test(f))) {
+    assert.doesNotMatch(read(file), /utm_pid|agiletelehealth[.]com\//i);
   }
-  assert.equal(read('index.html').match(/Mirai earns compensation/g).length, 7);
   assert.match(read('privacy.html'), /id="clear-research"/);
   assert.match(read('context.html'), /2026-26219/);
 });

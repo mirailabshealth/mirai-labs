@@ -110,10 +110,7 @@ function checkContent(root, files) {
       const ref = match[1];
       if (/^https?:/i.test(ref)) {
         const url = new URL(ref.replace(/&amp;/g, '&'));
-        if (url.hostname === 'agiletelehealth.com') {
-          assert(url.protocol === 'https:' && /^\/mirai-health\/(?:hair-loss\/|hrt\/|trt\/|ed\/|longevity\/|microdosing\/)?$/.test(url.pathname), `${file}: unapproved care destination`);
-          assert.equal(url.searchParams.get('utm_pid'), 'mirai-health', `${file}: missing Mirai partner tracking`);
-        }
+        assert(!/(^|[.])agiletelehealth[.]com$/.test(url.hostname) && !url.searchParams.has('utm_pid'), file + ': enrollment is paused');
         continue;
       }
       if (/^mailto:/i.test(ref)) continue;
@@ -128,12 +125,13 @@ function checkContent(root, files) {
     }
   }
   const landing = read('weight-management/index.html');
-  assert(!/<(?:form|iframe)\b/i.test(landing) && landing.includes('https://agiletelehealth.com/mirai-health/?utm_pid=mirai-health'), 'Weight landing must link to partner without collecting intake');
   const home = read('index.html');
-  const programLinks = [...home.matchAll(/<a class="program-card" href="([^"]+)"/g)].map(m => m[1]);
-  assert.equal(programLinks.length, 7, 'Home must expose seven care programs');
-  assert.equal(new Set(programLinks).size, 7, 'Care programs must have unique destinations');
-  assert(!/<(?:form|iframe)\b/i.test(home), 'Care home must not collect or embed clinical intake');
+  for (const page of [home, landing]) {
+    assert(!/<(?:form|iframe)\b/i.test(page), 'No clinical intake during pause');
+    assert(page.includes('New enrollment through this website is paused.'), 'Missing enrollment pause notice');
+    assert(page.includes('contact.html'), 'Support must stay accessible');
+  }
+  assert.equal((home.match(/<article class="program-card">/g)||[]).length, 7, 'Preserve seven care programs as information only');
   const ctx = {};
   vm.createContext(ctx);
   vm.runInContext(read('assets/data.js') + '\nthis.inventory=JSON.parse(JSON.stringify(peptides));', ctx);
@@ -166,7 +164,7 @@ function checkContent(root, files) {
   assert(combo.details.length > 100);
   assert(combo.sources.length > 20);
   assert(ctx.combination(['klow', 'bpc-157']).details.toLowerCase().includes('duplicat'));
-  return `${html.length} public pages; 45 evidence profiles; local links; tracked care navigation; research age gate; full-selection combination notes; no commercial UI/integrations`;
+  return `${html.length} public pages; 45 evidence profiles; local links; enrollment pause and member support; research age gate; full-selection combination notes; no commercial UI/integrations`;
 }
 
 function validate({ sourceRoot = repository, siteRoot } = {}) {
