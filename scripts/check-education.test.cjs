@@ -27,7 +27,7 @@ function write(root, file, content) {
 test('educational source and complete buildless artifact pass', t => {
   const f = fixture(t);
   assert.match(validate({ sourceRoot: f.sourceRoot }), /45 evidence profiles/);
-  assert.match(validate(f), /29 published files/);
+  assert.match(validate(f), /30 published files/);
 });
 
 for (const file of retired) test(`unreferenced retired source fails: ${file}`, t => {
@@ -122,15 +122,12 @@ test('symlinks cannot smuggle historical files into the artifact', t => {
   assert.throws(() => validate(f), /symbolic links are not publishable/);
 });
 
-test('care links must retain partner tracking and approved paths', t => {
-  for (const [from, to, message] of [
-    ['?utm_pid=mirai-health', '?utm_pid=another-brand', /missing Mirai partner tracking/],
-    ['https://agiletelehealth.com/mirai-health/hair-loss/', 'https://agiletelehealth.com/hair-loss/', /unapproved care destination/],
-  ]) {
+test('Partner enrollment cannot return while paused', t => {
+  for (const url of ['https://agiletelehealth.com/mirai-health/', 'https://example.com/?utm_pid=mirai-health']) {
     const f = fixture(t);
     const file = path.join(f.sourceRoot, 'index.html');
-    write(f.sourceRoot, 'index.html', fs.readFileSync(file, 'utf8').replaceAll(from, to));
-    assert.throws(() => validate({ sourceRoot: f.sourceRoot }), message);
+    write(f.sourceRoot, 'index.html', fs.readFileSync(file, 'utf8') + '<a href="'+url+'">Test</a>');
+    assert.throws(() => validate({ sourceRoot: f.sourceRoot }), /enrollment is paused/);
   }
 });
 
@@ -176,4 +173,24 @@ test('academy rejects altered tuition and removed closed-enrollment notice', t =
     write(f.sourceRoot, 'academy.html', changed);
     assert.throws(() => validate({ sourceRoot: f.sourceRoot }));
   }
+});
+
+test('Disclosures, privacy controls and local assets stay on public pages', () => {
+  const read = file => fs.readFileSync(path.join(repository, file), 'utf8');
+  for (const file of publicFiles.filter(name => name.endsWith('.html'))) {
+    const html = read(file);
+    assert.match(html, /name="referrer" content="no-referrer"/, file);
+    assert.match(html, /connect-src 'none'/, file);
+    assert.doesNotMatch(html, /<(?:script|link)\b[^>]*(?:href|src)="https?:|<form\b/i, file);
+  }
+  const landing = read('weight-management/index.html');
+  assert.match(landing, /every 28 days/);
+  assert.match(landing, /Compounded drugs are not FDA approved/);
+  assert.match(read('terms.html'), /financial interest in paid memberships/);
+  assert.match(read('contact.html'), /mailto:ps@agiletelehealth.com/);
+  for (const file of publicFiles.filter(f => /[.](html|js)$/.test(f))) {
+    assert.doesNotMatch(read(file), /utm_pid|agiletelehealth[.]com\//i);
+  }
+  assert.match(read('privacy.html'), /id="clear-research"/);
+  assert.match(read('context.html'), /2026-26219/);
 });
